@@ -18,6 +18,7 @@ import {
   BURN_DURATION,
   CHAIN_LIGHTNING_DAMAGE_MULT,
   CHAIN_LIGHTNING_RADIUS,
+  COMMON_WEAPONS,
   CRATE_HP,
   DASH_COOLDOWN,
   DASH_DURATION,
@@ -38,10 +39,12 @@ import {
   GHOST_BARREL_PUSH,
   GHOST_DURATION,
   GHOST_SPEED,
+  GOLDEN_WEAPONS,
   GRAVITY_PULL_FORCE,
   GRAVITY_PULL_RADIUS,
   KEY,
   LASER_DAMAGE,
+  LEGENDARY_WEAPONS,
   LEVER_INTERACT_RADIUS,
   LIVENESS_MS,
   LOOT_DESPAWN_SEC,
@@ -72,6 +75,7 @@ import {
   POISON_DPS,
   POISON_DURATION,
   PORTAL_COOLDOWN,
+  RARE_WEAPONS,
   RECONNECT_MS,
   REPAIR_KIT_ARMOR,
   RESPAWN_INVULN,
@@ -336,7 +340,6 @@ function round2(v: number): number {
   return Math.round(v * 100) / 100
 }
 
-const BASIC_POOL: BasicWeaponKind[] = ['shotgun', 'rifle', 'sniper', 'rocket', 'sword']
 const TRAP_POOL: TrapKind[] = ['mine', 'bear', 'bounce', 'decoy', 'magnet']
 const TRAP_NAMES: Record<TrapKind, string> = {
   mine: 'Міна',
@@ -464,17 +467,21 @@ export class Room {
       })
     }
 
-    // Початковий лут на карті (зброя, аптечки, батареї, ремкомплекти, пастки)
+    // Початковий лут на карті (зброя всіх 4 рідкостей, аптечки, батареї)
     for (let i = 0; i < this.world.spawnPoints.length; i++) {
       const sp = this.world.spawnPoints[i]!
-      const kind = BASIC_POOL[i % BASIC_POOL.length]!
-      const w = createBasicWeapon(kind, this.uid('w'))
+      const w = this.rollTieredWeapon(i % 4 === 0 ? 'rare' : 'common')
       this.spawnPickup(sp.x + 65, sp.y - 45, 'weapon', w)
     }
     for (let i = 0; i < 6; i++) {
       const sp = this.world.spawnPoints[(i * 2) % this.world.spawnPoints.length]!
-      const unique = generateUniqueWeapon(this.seed + this.weaponSeq++ * 7919, this.uid('uw'))
-      this.spawnPickup(sp.x - 70, sp.y + 60, 'weapon', unique)
+      const w =
+        i === 0
+          ? this.rollTieredWeapon('golden')
+          : i <= 2
+            ? this.rollTieredWeapon('legendary')
+            : generateUniqueWeapon(this.seed + this.weaponSeq++ * 7919, this.uid('uw'))
+      this.spawnPickup(sp.x - 70, sp.y + 60, w.rarity === 'golden' ? 'golden_weapon' : 'weapon', w)
     }
     for (let i = 0; i < 8; i++) {
       const sp = this.world.spawnPoints[i % this.world.spawnPoints.length]!
@@ -775,10 +782,28 @@ export class Room {
     }
   }
 
+  private rollTieredWeapon(forced?: 'common' | 'rare' | 'legendary' | 'golden'): WeaponData {
+    const r = Math.random()
+    const tier = forced ?? (r > 0.9 ? 'golden' : r > 0.7 ? 'legendary' : r > 0.38 ? 'rare' : 'common')
+    const pool =
+      tier === 'golden'
+        ? GOLDEN_WEAPONS
+        : tier === 'legendary'
+          ? LEGENDARY_WEAPONS
+          : tier === 'rare'
+            ? RARE_WEAPONS
+            : COMMON_WEAPONS.filter((k) => k !== 'pistol')
+    const kind = pool[randomInt(0, pool.length)]!
+    return createBasicWeapon(kind, this.uid('w'))
+  }
+
   private spawnGoldenDrop(): void {
     const sp = this.world.spawnPoints[randomInt(0, this.world.spawnPoints.length)]!
-    const legendary = generateUniqueWeapon(this.seed + this.weaponSeq++ * 13337, this.uid('gw'), 'legendary')
-    this.spawnPickup(sp.x, sp.y, 'golden_weapon', legendary)
+    const golden =
+      Math.random() < 0.75
+        ? this.rollTieredWeapon('golden')
+        : generateUniqueWeapon(this.seed + this.weaponSeq++ * 13337, this.uid('gw'), 'golden')
+    this.spawnPickup(sp.x, sp.y, 'golden_weapon', golden)
   }
 
   private stepPlayerEntity(p: Player, dt: number): void {
@@ -1093,9 +1118,9 @@ export class Room {
         p.mysteryGood = true
         this.emitEvent({ t: 'event', name: 'notice', text: 'Сюрприз: ВАМПІРИЗМ! Влучання лікують тебе (12 с)' }, p.id)
       } else if (roll === 4) {
-        const leg = generateUniqueWeapon(this.seed + this.weaponSeq++ * 9973, this.uid('mw'), 'legendary')
-        this.spawnPickup(p.x + 26, p.y, 'golden_weapon', leg)
-        this.emitEvent({ t: 'event', name: 'notice', text: `Сюрприз: ЛЕГЕНДАРНА ЗБРОЯ! Підбери [E]: ${leg.name}` }, p.id)
+        const leg = Math.random() < 0.5 ? this.rollTieredWeapon('golden') : this.rollTieredWeapon('legendary')
+        this.spawnPickup(p.x + 26, p.y, leg.rarity === 'golden' ? 'golden_weapon' : 'weapon', leg)
+        this.emitEvent({ t: 'event', name: 'notice', text: `Сюрприз: ${leg.rarity === 'golden' ? 'ЗОЛОТА' : 'ЛЕГЕНДАРНА'} ЗБРОЯ! Підбери [E]: ${leg.name}` }, p.id)
       } else {
         while (p.traps.length < MAX_TRAPS_CARRIED) {
           p.traps.push(TRAP_POOL[randomInt(0, TRAP_POOL.length)]!)
@@ -1562,6 +1587,10 @@ export class Room {
           }
         } else if (v.kind === 'plane') {
           const cfg = VEHICLE_CONFIG.plane
+          if (!v.airborne && -ax.y > 0 && v.fuel > 0 && isOnRunway(this.world, v.x, v.y)) {
+            v.airborne = true
+            v.speed = cfg.minSpeed
+          }
           if (v.airborne) {
             v.fuel = Math.max(0, v.fuel - cfg.fuelBurnPerSec * dt)
             if (v.fuel <= 0) {
@@ -1579,18 +1608,21 @@ export class Room {
             v.vy = Math.sin(v.angle) * v.speed
             v.x = clamp(v.x + v.vx * dt, cfg.radius, MAP_SIZE - cfg.radius)
             v.y = clamp(v.y + v.vy * dt, cfg.radius, MAP_SIZE - cfg.radius)
+          } else {
+            // На землі можна розвертатися на смузі й відстрілюватися
+            v.angle = normalizeAngle(v.angle + ax.x * cfg.turnRate * 0.7 * dt)
+          }
 
-            // Кулемет уперед
-            if ((driver.keys & KEY.fire) !== 0 && v.fireCd <= 0) {
-              v.fireCd = cfg.gunCooldown
-              this.spawnVehicleBullet(v, driver.id, v.angle, cfg.gunDamage, cfg.gunSpeed, cfg.gunRange, 'bullet', 0, 0x90e0ef)
-            }
-            // 3 бомби (ПКМ або Пробіл)
-            if ((driver.keys & KEY.altFire) !== 0 && v.altCd <= 0 && v.bombs > 0) {
-              v.altCd = cfg.bombCooldown
-              v.bombs -= 1
-              this.explode(v.x, v.y, cfg.bombRadius, cfg.bombDamage, driver.id, 'Авіабомба', 'rocket')
-            }
+          // Літак може стріляти по наземних цілях (і в повітрі, і на землі) за напрямком прицілу миші!
+          if ((driver.keys & KEY.fire) !== 0 && v.fireCd <= 0) {
+            v.fireCd = cfg.gunCooldown
+            this.spawnVehicleBullet(v, driver.id, driver.aim, cfg.gunDamage, cfg.gunSpeed, cfg.gunRange, 'bullet', 0, 0x90e0ef)
+          }
+          // 3 бомби по наземних цілях (ПКМ або Пробіл)
+          if (v.airborne && (driver.keys & KEY.altFire) !== 0 && v.altCd <= 0 && v.bombs > 0) {
+            v.altCd = cfg.bombCooldown
+            v.bombs -= 1
+            this.explode(v.x, v.y, cfg.bombRadius, cfg.bombDamage, driver.id, 'Авіабомба', 'rocket')
           }
         } else if (v.kind === 'mech') {
           const cfg = VEHICLE_CONFIG.mech
@@ -1725,16 +1757,24 @@ export class Room {
         continue
       }
 
-      // Мутація: самонаведення
+      // Мутація: самонаведення (наводиться і на гравців, і на літачки/техніку!)
       if (b.mutation === 'homing') {
         let nearest: { x: number; y: number } | null = null
-        let bestD = 360
+        let bestD = 420
         for (const p of this.players.values()) {
           if (p.id === b.ownerId || !p.alive) continue
           const d = Math.hypot(p.x - b.x, p.y - b.y)
           if (d < bestD) {
             bestD = d
             nearest = p
+          }
+        }
+        for (const v of this.vehicles.values()) {
+          if (!v.alive || !v.driverId || v.driverId === b.ownerId) continue
+          const d = Math.hypot(v.x - b.x, v.y - b.y)
+          if (d < bestD) {
+            bestD = d
+            nearest = v
           }
         }
         if (nearest) {
@@ -1829,13 +1869,13 @@ export class Room {
       }
       if (!this.bullets.has(id)) continue
 
-      // Влучання в техніку
+      // Влучання в техніку (включно з літачками в повітрі та на землі!)
       let hit = false
       for (const v of this.vehicles.values()) {
         if (!v.alive) continue
         if (v.driverId === b.ownerId) continue
         if (b.aaTargetPlane && v.kind !== 'plane') continue
-        const r = VEHICLE_CONFIG[v.kind].radius
+        const r = VEHICLE_CONFIG[v.kind].radius + (v.kind === 'plane' ? 10 : 0)
         if (Math.hypot(b.x - v.x, b.y - v.y) <= r + b.r) {
           this.damageVehicle(v, b.damage, b.ownerId, b.core === 'shock')
           if (b.splashRadius > 0) {
@@ -1956,17 +1996,17 @@ export class Room {
     if (prop.kind === 'barrel') {
       this.explode(prop.x, prop.y, BARREL_EXPLOSION_RADIUS, BARREL_EXPLOSION_DAMAGE, attackerId, 'Вибух бочки', 'barrel')
     } else {
-      // З ящика падає унікальна зброя, базова зброя або корисний лут
+      // З ящика падає зброя з 4 рідкостей (звичайна/рідкісна/легендарна/золота), унікальна зброя або лут
       const roll = Math.random()
-      if (roll < 0.45) {
+      if (roll < 0.42) {
+        const w = this.rollTieredWeapon()
+        this.spawnPickup(prop.x, prop.y, w.rarity === 'golden' ? 'golden_weapon' : 'weapon', w)
+      } else if (roll < 0.68) {
         const uw = generateUniqueWeapon(this.seed + this.weaponSeq++ * 4871, this.uid('uw'))
-        this.spawnPickup(prop.x, prop.y, 'weapon', uw)
-      } else if (roll < 0.65) {
-        const bw = createBasicWeapon(BASIC_POOL[randomInt(0, BASIC_POOL.length)]!, this.uid('w'))
-        this.spawnPickup(prop.x, prop.y, 'weapon', bw)
-      } else if (roll < 0.8) {
+        this.spawnPickup(prop.x, prop.y, uw.rarity === 'golden' ? 'golden_weapon' : 'weapon', uw)
+      } else if (roll < 0.82) {
         this.spawnPickup(prop.x, prop.y, Math.random() < 0.5 ? 'medkit' : 'battery')
-      } else if (roll < 0.9) {
+      } else if (roll < 0.91) {
         this.spawnPickup(prop.x, prop.y, Math.random() < 0.5 ? 'repair' : 'fuel')
       } else {
         const tk = TRAP_POOL[randomInt(0, TRAP_POOL.length)]!
@@ -2166,6 +2206,38 @@ export class Room {
           if (!p.alive || p.vehicleId) continue
           if (pointToSegmentDist(p.x, p.y, g.x1, g.y1, g.x2, g.y2) < PLAYER_RADIUS + 6) {
             this.damagePlayer(p, LASER_DAMAGE, null, 'Лазерні ворота', p.x, p.y)
+          }
+        }
+      }
+    }
+
+    // Вогняні ями (постійно палають і підпалюють)
+    if (this.tick % 10 === 0) {
+      for (const pit of this.world.firePits) {
+        for (const p of this.players.values()) {
+          if (!p.alive || p.vehicleId) continue
+          if (Math.hypot(p.x - pit.x, p.y - pit.y) < pit.r + PLAYER_RADIUS * 0.5) {
+            p.burnTimer = Math.max(p.burnTimer, BURN_DURATION)
+            p.burnOwnerId = null
+            this.damagePlayer(p, 14, null, 'Вогняна яма', pit.x, pit.y)
+          }
+        }
+      }
+    }
+
+    // Газові вогнемети (ритмічний струмінь вогню)
+    if (this.tick % 8 === 0) {
+      for (const jet of this.world.flameJets) {
+        const phase = (timeSec + jet.phaseOffset) % 4.5
+        if (phase < 2.9) continue // 0..2.1 вимк, 2.1..2.9 попередження, 2.9..4.5 вогонь
+        const endX = jet.x + Math.cos(jet.angle) * jet.length
+        const endY = jet.y + Math.sin(jet.angle) * jet.length
+        for (const p of this.players.values()) {
+          if (!p.alive || p.vehicleId) continue
+          if (pointToSegmentDist(p.x, p.y, jet.x, jet.y, endX, endY) < jet.width * 0.5 + PLAYER_RADIUS) {
+            p.burnTimer = Math.max(p.burnTimer, BURN_DURATION)
+            p.burnOwnerId = null
+            this.damagePlayer(p, 18, null, 'Вогнеметна перешкода', jet.x, jet.y)
           }
         }
       }
@@ -2635,6 +2707,10 @@ export class Room {
     const spikesActive = this.world.spikes.map(
       (sp) => ((timeSec + sp.phaseOffset) % SPIKE_CYCLE_SEC) < SPIKE_ACTIVE_SEC,
     )
+    const flameJetsPhase = this.world.flameJets.map((jet) => {
+      const ph = (timeSec + jet.phaseOffset) % 4.5
+      return ph >= 2.9 ? 2 : ph >= 2.1 ? 1 : 0
+    })
 
     const meteors: SnapshotMeteor[] = []
     for (const m of this.meteors.values()) {
@@ -2716,6 +2792,7 @@ export class Room {
       hazards: {
         spikesActive,
         lasersActive: [...this.laserActive],
+        flameJetsPhase,
       },
       meteors,
       markers,

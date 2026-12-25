@@ -213,6 +213,7 @@ export interface SnapshotTrap {
 export interface SnapshotHazard {
   spikesActive: boolean[]
   lasersActive: boolean[]
+  flameJetsPhase: number[] // 0 = вимк, 1 = попередження, 2 = палає!
 }
 
 export interface SnapshotMeteor {

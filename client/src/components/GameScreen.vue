@@ -33,6 +33,7 @@ const RARITY_LABELS: Record<string, string> = {
   common: 'Звичайна',
   rare: 'Рідкісна',
   legendary: 'Легендарна',
+  golden: 'Золота',
 }
 
 const WEATHER_NAMES: Record<string, string> = {
@@ -434,7 +435,7 @@ onBeforeUnmount(() => {
     <section class="hud-weapons">
       <div v-if="activeWeapon" class="weapon-info">
         <strong :class="activeWeapon.rarity">{{ activeWeapon.name }}</strong>
-        <span v-if="activeWeapon.kind === 'unique'" class="rarity-tag">{{ RARITY_LABELS[activeWeapon.rarity] }}</span>
+        <span class="rarity-tag" :class="activeWeapon.rarity">{{ RARITY_LABELS[activeWeapon.rarity] }}</span>
         <span v-if="reloading > 0" class="reload-tag">Перезарядка {{ reloading.toFixed(1) }} с…</span>
         <span v-else-if="activeWeapon.magSize > 0" class="ammo-tag">
           Набої: {{ ammo[activeSlot] ?? 0 }} / {{ activeWeapon.magSize }}

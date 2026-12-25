@@ -67,6 +67,23 @@ export interface AATurretDef {
   y: number
 }
 
+export interface FirePitDef {
+  id: string
+  x: number
+  y: number
+  r: number
+}
+
+export interface FlameJetDef {
+  id: string
+  x: number
+  y: number
+  angle: number
+  length: number
+  width: number
+  phaseOffset: number
+}
+
 export interface VehicleSpawnDef {
   id: string
   kind: 'car' | 'plane' | 'mech'
@@ -99,6 +116,8 @@ export interface WorldData {
   spikes: SpikePadDef[]
   laserGates: LaserGateDef[]
   aaTurrets: AATurretDef[]
+  firePits: FirePitDef[]
+  flameJets: FlameJetDef[]
   vehicleSpawns: VehicleSpawnDef[]
   propSpawns: PropSpawnDef[]
   spawnPoints: { x: number; y: number }[]
@@ -239,6 +258,25 @@ export function generateWorld(seed: number): WorldData {
     { id: 'aa3', x: 2150, y: 4320 },
   ]
 
+  // Вогняні перешкоди: палаючі ями з лавою/брухтом
+  const firePits: FirePitDef[] = [
+    { id: 'fp1', x: 2740, y: 2740, r: 58 },
+    { id: 'fp2', x: 3260, y: 3260, r: 58 },
+    { id: 'fp3', x: 1750, y: 1750, r: 64 },
+    { id: 'fp4', x: 1120, y: 3150, r: 62 },
+    { id: 'fp5', x: 4250, y: 2620, r: 58 },
+    { id: 'fp6', x: 3650, y: 4280, r: 54 },
+  ]
+
+  // Вогняні перешкоди: ритмічні газові вогнемети-форсунки
+  const flameJets: FlameJetDef[] = [
+    { id: 'fj1', x: 2620, y: 3000, angle: 0, length: 185, width: 42, phaseOffset: 0 },
+    { id: 'fj2', x: 3380, y: 3000, angle: Math.PI, length: 185, width: 42, phaseOffset: 2.2 },
+    { id: 'fj3', x: 1960, y: 1180, angle: Math.PI * 0.5, length: 175, width: 40, phaseOffset: 1.1 },
+    { id: 'fj4', x: 3000, y: 4520, angle: 0, length: 165, width: 40, phaseOffset: 3.0 },
+    { id: 'fj5', x: 4650, y: 3680, angle: -Math.PI * 0.5, length: 170, width: 40, phaseOffset: 0.7 },
+  ]
+
   // Фіксовані точки появи техніки
   const vehicleSpawns: VehicleSpawnDef[] = [
     { id: 'v_car_1', kind: 'car', x: 1620, y: 3820, angle: 0 },
@@ -312,6 +350,8 @@ export function generateWorld(seed: number): WorldData {
     spikes,
     laserGates,
     aaTurrets,
+    firePits,
+    flameJets,
     vehicleSpawns,
     propSpawns,
     spawnPoints,

@@ -1,12 +1,32 @@
 import { mulberry32 } from './math'
 
-export type BasicWeaponKind = 'pistol' | 'shotgun' | 'rifle' | 'sniper' | 'rocket' | 'sword'
+export type BasicWeaponKind =
+  | 'pistol'
+  | 'shotgun'
+  | 'rifle'
+  | 'smg'
+  | 'sword'
+  | 'sniper'
+  | 'rocket'
+  | 'cryo_carbine'
+  | 'flame_shotgun'
+  | 'acid_crossbow'
+  | 'tesla_gun'
+  | 'gravity_cannon'
+  | 'ricochet_disc'
+  | 'homing_pod'
+  | 'phantom_piercer'
+  | 'golden_minigun'
+  | 'sunbreaker'
+  | 'zeus_bolt'
+  | 'royal_boomerang'
+  | 'golden_katana'
 
 export type UniqueBody = 'pistol' | 'carbine' | 'cannon' | 'bow' | 'disc'
 export type WeaponCore = 'fire' | 'ice' | 'shock' | 'gravity' | 'poison'
 export type WeaponMutation = 'ricochet' | 'homing' | 'split' | 'boomerang' | 'pierce'
 export type WeaponFlaw = 'recoil' | 'overheat' | 'teleport_back' | 'loud'
-export type WeaponRarity = 'common' | 'rare' | 'legendary'
+export type WeaponRarity = 'common' | 'rare' | 'legendary' | 'golden'
 
 export interface WeaponData {
   id: string
@@ -37,7 +57,9 @@ export interface WeaponData {
   description: string
 }
 
+/** 20 продуманих видів зброї: 5 звичайної, 5 рідкісної, 5 легендарної, 5 золотої. */
 export const BASIC_WEAPONS: Record<BasicWeaponKind, Omit<WeaponData, 'id' | 'frags'>> = {
+  // === 5 ЗВИЧАЙНОЇ (common) ===
   pistol: {
     name: 'Пістолет',
     kind: 'basic',
@@ -49,7 +71,7 @@ export const BASIC_WEAPONS: Record<BasicWeaponKind, Omit<WeaponData, 'id' | 'fra
     range: 760,
     pellets: 1,
     spread: 0.04,
-    magSize: 0, // безлімітний
+    magSize: 0,
     reloadTime: 0,
     splashRadius: 0,
     melee: false,
@@ -95,53 +117,34 @@ export const BASIC_WEAPONS: Record<BasicWeaponKind, Omit<WeaponData, 'id' | 'fra
     accentColor: 0x99b0a0,
     description: 'Швидкострільний автомат середньої дистанції',
   },
-  sniper: {
-    name: 'Снайперка',
+  smg: {
+    name: 'Пістолет-кулемет',
     kind: 'basic',
-    basicKind: 'sniper',
-    rarity: 'rare',
-    damage: 72,
-    fireRate: 0.78,
-    bulletSpeed: 1680,
-    range: 1480,
+    basicKind: 'smg',
+    rarity: 'common',
+    damage: 11,
+    fireRate: 11.5,
+    bulletSpeed: 980,
+    range: 680,
     pellets: 1,
-    spread: 0.005,
-    magSize: 5,
-    reloadTime: 2.1,
+    spread: 0.13,
+    magSize: 34,
+    reloadTime: 1.35,
     splashRadius: 0,
     melee: false,
-    color: 0x4b6a88,
-    accentColor: 0x9ad1ff,
-    description: 'Велика шкода і дальність, точна куля',
-  },
-  rocket: {
-    name: 'Ракетниця',
-    kind: 'basic',
-    basicKind: 'rocket',
-    rarity: 'rare',
-    damage: 78,
-    fireRate: 0.62,
-    bulletSpeed: 640,
-    range: 980,
-    pellets: 1,
-    spread: 0.02,
-    magSize: 3,
-    reloadTime: 2.4,
-    splashRadius: 135,
-    melee: false,
-    color: 0xa64438,
-    accentColor: 0xffa64d,
-    description: 'Вибухові ракети, сильні проти техніки й укриттів',
+    color: 0x7a8288,
+    accentColor: 0xc2cbd1,
+    description: 'Надшвидкий ПП для агресивного бою',
   },
   sword: {
     name: 'Меч',
     kind: 'basic',
     basicKind: 'sword',
     rarity: 'common',
-    damage: 44,
+    damage: 46,
     fireRate: 2.1,
     bulletSpeed: 0,
-    range: 72,
+    range: 76,
     pellets: 1,
     spread: 0,
     magSize: 0,
@@ -152,7 +155,325 @@ export const BASIC_WEAPONS: Record<BasicWeaponKind, Omit<WeaponData, 'id' | 'fra
     accentColor: 0xffffff,
     description: 'Ближній бій, відбиває кулі при вчасному ударі',
   },
+
+  // === 5 РІДКІСНОЇ (rare) ===
+  sniper: {
+    name: 'Снайперка',
+    kind: 'basic',
+    basicKind: 'sniper',
+    rarity: 'rare',
+    damage: 74,
+    fireRate: 0.8,
+    bulletSpeed: 1720,
+    range: 1500,
+    pellets: 1,
+    spread: 0.005,
+    magSize: 5,
+    reloadTime: 2.0,
+    splashRadius: 0,
+    melee: false,
+    color: 0x4b6a88,
+    accentColor: 0x9ad1ff,
+    description: 'Велика шкода і дальність, снайперська точність',
+  },
+  rocket: {
+    name: 'Ракетниця',
+    kind: 'basic',
+    basicKind: 'rocket',
+    rarity: 'rare',
+    damage: 80,
+    fireRate: 0.65,
+    bulletSpeed: 660,
+    range: 1000,
+    pellets: 1,
+    spread: 0.02,
+    magSize: 3,
+    reloadTime: 2.3,
+    splashRadius: 140,
+    melee: false,
+    color: 0xa64438,
+    accentColor: 0xffa64d,
+    description: 'Вибухові ракети, сильні проти техніки й укриттів',
+  },
+  cryo_carbine: {
+    name: 'Кріо-Карабін',
+    kind: 'basic',
+    basicKind: 'cryo_carbine',
+    rarity: 'rare',
+    core: 'ice',
+    damage: 21,
+    fireRate: 5.5,
+    bulletSpeed: 1120,
+    range: 920,
+    pellets: 1,
+    spread: 0.05,
+    magSize: 22,
+    reloadTime: 1.5,
+    splashRadius: 0,
+    melee: false,
+    color: 0x4cc9f0,
+    accentColor: 0xd0f4ff,
+    description: 'Крижані заряди сповільнюють ворога при влучанні',
+  },
+  flame_shotgun: {
+    name: 'Вогняний Обріз',
+    kind: 'basic',
+    basicKind: 'flame_shotgun',
+    rarity: 'rare',
+    core: 'fire',
+    damage: 16,
+    fireRate: 1.25,
+    bulletSpeed: 860,
+    range: 520,
+    pellets: 6,
+    spread: 0.25,
+    magSize: 6,
+    reloadTime: 1.7,
+    splashRadius: 0,
+    melee: false,
+    color: 0xf25c2a,
+    accentColor: 0xffc15e,
+    description: 'Запалювальний дріб підпалює ворогів на 3 с',
+  },
+  acid_crossbow: {
+    name: 'Кислотний Арбалет',
+    kind: 'basic',
+    basicKind: 'acid_crossbow',
+    rarity: 'rare',
+    body: 'bow',
+    core: 'poison',
+    damage: 54,
+    fireRate: 1.45,
+    bulletSpeed: 1380,
+    range: 1200,
+    pellets: 1,
+    spread: 0.015,
+    magSize: 7,
+    reloadTime: 1.5,
+    splashRadius: 0,
+    melee: false,
+    color: 0x52d65c,
+    accentColor: 0xb8ff9e,
+    description: 'Отруйні болти наносять тривалу шкоду отрутою',
+  },
+
+  // === 5 ЛЕГЕНДАРНОЇ (legendary) ===
+  tesla_gun: {
+    name: 'Грозовий Тесла-Ган',
+    kind: 'basic',
+    basicKind: 'tesla_gun',
+    rarity: 'legendary',
+    core: 'shock',
+    damage: 34,
+    fireRate: 3.1,
+    bulletSpeed: 1260,
+    range: 980,
+    pellets: 1,
+    spread: 0.03,
+    magSize: 16,
+    reloadTime: 1.6,
+    splashRadius: 0,
+    melee: false,
+    color: 0xffe047,
+    accentColor: 0xfff8b8,
+    description: 'Б’є ланцюгом струму по сусідніх ворогах і глушить техніку',
+  },
+  gravity_cannon: {
+    name: 'Граві-Гармата',
+    kind: 'basic',
+    basicKind: 'gravity_cannon',
+    rarity: 'legendary',
+    body: 'cannon',
+    core: 'gravity',
+    damage: 68,
+    fireRate: 0.95,
+    bulletSpeed: 780,
+    range: 980,
+    pellets: 1,
+    spread: 0.02,
+    magSize: 5,
+    reloadTime: 1.9,
+    splashRadius: 130,
+    melee: false,
+    color: 0x9b5de5,
+    accentColor: 0xe0b3ff,
+    description: 'Стягує ворогів гравітацією та підриває по площі',
+  },
+  ricochet_disc: {
+    name: 'Рикошетний Дискомет',
+    kind: 'basic',
+    basicKind: 'ricochet_disc',
+    rarity: 'legendary',
+    body: 'disc',
+    mutation: 'ricochet',
+    damage: 40,
+    fireRate: 2.8,
+    bulletSpeed: 1080,
+    range: 1150,
+    pellets: 1,
+    spread: 0.02,
+    magSize: 12,
+    reloadTime: 1.4,
+    splashRadius: 0,
+    melee: false,
+    color: 0x00f5d4,
+    accentColor: 0xffffff,
+    description: 'Гострі диски рикошетять від стін до 3 разів',
+  },
+  homing_pod: {
+    name: 'Ракетний Шукач',
+    kind: 'basic',
+    basicKind: 'homing_pod',
+    rarity: 'legendary',
+    body: 'cannon',
+    mutation: 'homing',
+    damage: 58,
+    fireRate: 1.15,
+    bulletSpeed: 740,
+    range: 1100,
+    pellets: 1,
+    spread: 0.04,
+    magSize: 5,
+    reloadTime: 2.0,
+    splashRadius: 115,
+    melee: false,
+    color: 0xff922b,
+    accentColor: 0xffe066,
+    description: 'Самонавідні ракети переслідують піхоту й літачки',
+  },
+  phantom_piercer: {
+    name: 'Фантомний Пробійник',
+    kind: 'basic',
+    basicKind: 'phantom_piercer',
+    rarity: 'legendary',
+    mutation: 'pierce',
+    damage: 78,
+    fireRate: 1.0,
+    bulletSpeed: 1850,
+    range: 1550,
+    pellets: 1,
+    spread: 0.004,
+    magSize: 6,
+    reloadTime: 1.9,
+    splashRadius: 0,
+    melee: false,
+    color: 0xb197fc,
+    accentColor: 0xf3d9fa,
+    description: 'Пробиває стіни та укриття наскрізь',
+  },
+
+  // === 5 ЗОЛОТОЇ (golden) ===
+  golden_minigun: {
+    name: 'Золотий Мініган Барона',
+    kind: 'basic',
+    basicKind: 'golden_minigun',
+    rarity: 'golden',
+    core: 'fire',
+    mutation: 'ricochet',
+    damage: 19,
+    fireRate: 13.0,
+    bulletSpeed: 1220,
+    range: 980,
+    pellets: 1,
+    spread: 0.09,
+    magSize: 55,
+    reloadTime: 2.1,
+    splashRadius: 0,
+    melee: false,
+    color: 0xffd700,
+    accentColor: 0xfff3bf,
+    description: 'Золотий шквал вогняних рикошетних куль',
+  },
+  sunbreaker: {
+    name: 'Сонцелом',
+    kind: 'basic',
+    basicKind: 'sunbreaker',
+    rarity: 'golden',
+    body: 'cannon',
+    core: 'fire',
+    mutation: 'split',
+    damage: 76,
+    fireRate: 1.05,
+    bulletSpeed: 840,
+    range: 1120,
+    pellets: 1,
+    spread: 0.015,
+    magSize: 5,
+    reloadTime: 1.9,
+    splashRadius: 150,
+    melee: false,
+    color: 0xffcc00,
+    accentColor: 0xff6b2b,
+    description: 'Сонячний снаряд ділиться в польоті й спалює все навколо',
+  },
+  zeus_bolt: {
+    name: 'Блискавка Зевса',
+    kind: 'basic',
+    basicKind: 'zeus_bolt',
+    rarity: 'golden',
+    core: 'shock',
+    mutation: 'pierce',
+    damage: 82,
+    fireRate: 1.35,
+    bulletSpeed: 1950,
+    range: 1600,
+    pellets: 1,
+    spread: 0.003,
+    magSize: 8,
+    reloadTime: 1.6,
+    splashRadius: 0,
+    melee: false,
+    color: 0xffe066,
+    accentColor: 0xffffff,
+    description: 'Золота блискавка пробиває стіни, б’є ланцюгом і глушить техніку',
+  },
+  royal_boomerang: {
+    name: 'Королівський Шторм-Диск',
+    kind: 'basic',
+    basicKind: 'royal_boomerang',
+    rarity: 'golden',
+    body: 'disc',
+    core: 'ice',
+    mutation: 'boomerang',
+    damage: 46,
+    fireRate: 2.6,
+    bulletSpeed: 1150,
+    range: 1150,
+    pellets: 3,
+    spread: 0.22,
+    magSize: 12,
+    reloadTime: 1.4,
+    splashRadius: 0,
+    melee: false,
+    color: 0xffd43b,
+    accentColor: 0x74c0fc,
+    description: 'Залп із 3 крижаних золотих дисків, що повертаються бумерангом',
+  },
+  golden_katana: {
+    name: 'Золота Катана Іскри',
+    kind: 'basic',
+    basicKind: 'golden_katana',
+    rarity: 'golden',
+    damage: 78,
+    fireRate: 3.0,
+    bulletSpeed: 0,
+    range: 94,
+    pellets: 1,
+    spread: 0,
+    magSize: 0,
+    reloadTime: 0,
+    splashRadius: 0,
+    melee: true,
+    color: 0xffd700,
+    accentColor: 0xffffff,
+    description: 'Швидка золота катана: 78 шкоди, широка дуга, відбиває кулі',
+  },
 }
+
+export const COMMON_WEAPONS: BasicWeaponKind[] = ['pistol', 'shotgun', 'rifle', 'smg', 'sword']
+export const RARE_WEAPONS: BasicWeaponKind[] = ['sniper', 'rocket', 'cryo_carbine', 'flame_shotgun', 'acid_crossbow']
+export const LEGENDARY_WEAPONS: BasicWeaponKind[] = ['tesla_gun', 'gravity_cannon', 'ricochet_disc', 'homing_pod', 'phantom_piercer']
+export const GOLDEN_WEAPONS: BasicWeaponKind[] = ['golden_minigun', 'sunbreaker', 'zeus_bolt', 'royal_boomerang', 'golden_katana']
 
 export function createBasicWeapon(basicKind: BasicWeaponKind, id: string): WeaponData {
   return {
@@ -324,13 +645,12 @@ export function buildUniqueWeapon(
   const m = MUTATION_SPECS[mutation]
   const f = FLAW_SPECS[flaw]
 
-  // Бюджет сили: чим сильніша комбінація ядра й мутації, тим більше коригуються шкода/темп,
-  // а рідкість і складність недоліку додають бюджет.
-  const rarityBudget = rarity === 'legendary' ? 1.34 : rarity === 'rare' ? 1.16 : 1.0
+  const rarityBudget =
+    rarity === 'golden' ? 1.52 : rarity === 'legendary' ? 1.34 : rarity === 'rare' ? 1.16 : 1.0
   const rawPower = c.power * m.power
   const budgetRatio = (rarityBudget + f.budgetCredit) / rawPower
-  const dmgScale = Math.max(0.68, Math.min(1.42, Math.sqrt(budgetRatio) * 1.05))
-  const rateScale = Math.max(0.72, Math.min(1.28, Math.sqrt(budgetRatio)))
+  const dmgScale = Math.max(0.68, Math.min(1.55, Math.sqrt(budgetRatio) * 1.05))
+  const rateScale = Math.max(0.72, Math.min(1.36, Math.sqrt(budgetRatio)))
 
   const suffix = FOLK_SUFFIXES[Math.abs(suffixIndex) % FOLK_SUFFIXES.length]!
   const name = `${c.adj} ${m.stem}-${b.noun} ${suffix}`
@@ -355,7 +675,7 @@ export function buildUniqueWeapon(
     reloadTime: b.reloadTime,
     splashRadius: b.splash,
     melee: false,
-    color: c.color,
+    color: rarity === 'golden' ? 0xffd700 : c.color,
     accentColor: c.accent,
     frags: 0,
     description,
@@ -374,12 +694,12 @@ export function generateUniqueWeapon(
   const flaw = FLAWS[Math.floor(rand() * FLAWS.length)]!
   const rarityRoll = rand()
   const rarity: WeaponRarity =
-    forcedRarity ?? (rarityRoll > 0.84 ? 'legendary' : rarityRoll > 0.45 ? 'rare' : 'common')
+    forcedRarity ??
+    (rarityRoll > 0.92 ? 'golden' : rarityRoll > 0.74 ? 'legendary' : rarityRoll > 0.4 ? 'rare' : 'common')
   const suffixIdx = Math.floor(rand() * FOLK_SUFFIXES.length)
   return buildUniqueWeapon(id, body, core, mutation, flaw, rarity, suffixIdx)
 }
 
-/** Кузня: сплавляє дві зброї — ядро першої + мутація другої. */
 export function forgeWeapons(first: WeaponData, second: WeaponData, newId: string, seed: number): WeaponData {
   const rand = mulberry32(seed)
   const body: UniqueBody =
@@ -391,16 +711,16 @@ export function forgeWeapons(first: WeaponData, second: WeaponData, newId: strin
   const flaw: WeaponFlaw =
     first.flaw ?? second.flaw ?? FLAWS[Math.floor(rand() * FLAWS.length)]!
 
-  const rarityRank = (r: WeaponRarity): number => (r === 'legendary' ? 2 : r === 'rare' ? 1 : 0)
-  const rank = Math.min(2, Math.max(rarityRank(first.rarity), rarityRank(second.rarity)) + 1)
-  const rarity: WeaponRarity = rank >= 2 ? 'legendary' : 'rare'
+  const rarityRank = (r: WeaponRarity): number =>
+    r === 'golden' ? 3 : r === 'legendary' ? 2 : r === 'rare' ? 1 : 0
+  const rank = Math.min(3, Math.max(rarityRank(first.rarity), rarityRank(second.rarity)) + 1)
+  const rarity: WeaponRarity = rank >= 3 ? 'golden' : rank === 2 ? 'legendary' : 'rare'
   const forged = buildUniqueWeapon(newId, body, core, mutation, flaw, rarity, Math.floor(rand() * 100))
   forged.name = `Кований ${forged.name}`
   forged.damage = Math.round(forged.damage * 1.1)
   return forged
 }
 
-/** Зброя росте після 3 фрагів: отримує нову властивість та ім'я першої жертви. */
 export function evolveWeapon(weapon: WeaponData): void {
   if (weapon.evolved || weapon.kind !== 'unique') return
   weapon.evolved = true

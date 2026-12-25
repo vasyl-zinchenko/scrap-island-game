@@ -505,12 +505,20 @@ button:focus-visible {
   font-size: 13px;
 }
 
-.weapon-info strong.rare {
+.weapon-info strong.rare,
+.rarity-tag.rare {
   color: #66b2ff;
 }
 
-.weapon-info strong.legendary {
+.weapon-info strong.legendary,
+.rarity-tag.legendary {
+  color: #ffa94d;
+}
+
+.weapon-info strong.golden,
+.rarity-tag.golden {
   color: #ffd700;
+  text-shadow: 0 0 8px rgba(255, 215, 0, 0.55);
 }
 
 .rarity-tag,

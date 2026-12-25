@@ -42,6 +42,8 @@ interface PlayerVisual {
   x: number
   y: number
   aim: number
+  walkPhase: number
+  lastBody: SnapshotPlayer | null
   samples: RemoteSample[]
   color: number
   nick: string
@@ -572,6 +574,7 @@ export class GameView {
         vis.label.text = body.nick
         vis.nick = body.nick
       }
+      vis.lastBody = body
       this.redrawPlayerBody(vis, body, isSelf)
     }
 
@@ -610,6 +613,8 @@ export class GameView {
       x: body.x,
       y: body.y,
       aim: body.aim,
+      walkPhase: 0,
+      lastBody: body,
       samples: [],
       color: body.color,
       nick: body.nick,
@@ -632,51 +637,85 @@ export class GameView {
     }
 
     const baseColor = PALETTE[body.color] ?? 0xffffff
-    // Тінь
-    g.ellipse(0, 15, 16, 6).fill({ color: 0x000000, alpha: 0.32 })
-    // Аура нагороди за лідера
+    const stride = Math.sin(vis.walkPhase) * 7
+
+    // М'яка тінь під чоловічком
+    g.ellipse(0, 14, 17, 8).fill({ color: 0x000000, alpha: 0.34 })
+
+    // Аури (лідер, невразливість, бафи/прокляття)
     if (body.bounty) {
-      g.circle(0, 0, PLAYER_RADIUS + 11).stroke({ width: 3, color: 0xffd700, alpha: 0.95 })
+      g.circle(0, 0, PLAYER_RADIUS + 13).stroke({ width: 3.5, color: 0xffd700, alpha: 0.95 })
     }
-    // Аура невразливості
     if (body.invuln) {
-      g.circle(0, 0, PLAYER_RADIUS + 7).stroke({ width: 2.5, color: 0x90e0ef, alpha: 0.9 })
+      g.circle(0, 0, PLAYER_RADIUS + 9).stroke({ width: 2.5, color: 0x90e0ef, alpha: 0.9 })
     }
-    // Плечі / рюкзак
-    g.roundRect(-14, -18, 16, 36, 6).fill(0x2a241f)
-    // Голова / корпус
-    g.circle(0, 0, PLAYER_RADIUS).fill(baseColor)
-    g.circle(0, 0, PLAYER_RADIUS).stroke({ width: 3, color: self ? 0xffe1a8 : 0x1a120c })
-    // Окуляри / візор (чітко показує куди дивиться гравець)
-    g.roundRect(6, -9, 8, 18, 3).fill(0x1b263b)
-    g.roundRect(8, -7, 4, 14, 2).fill(0x72efdd)
+
+    // Анімовані ноги / черевики (крокують при русі!)
+    g.roundRect(-5 + stride, -14, 11, 7, 3).fill(0x262322)
+    g.roundRect(-5 + stride, -14, 11, 7, 3).stroke({ width: 1.5, color: 0x111111 })
+    g.roundRect(-5 - stride, 7, 11, 7, 3).fill(0x262322)
+    g.roundRect(-5 - stride, 7, 11, 7, 3).stroke({ width: 1.5, color: 0x111111 })
+
+    // Рюкзак за спиною
+    g.roundRect(-17, -11, 9, 22, 4).fill(0x3b322a)
+    g.roundRect(-17, -11, 9, 22, 4).stroke({ width: 1.5, color: 0x1a1511 })
+
+    // Тулуб / куртка чоловічка + наплічники
+    g.roundRect(-10, -16, 18, 32, 8).fill(baseColor)
+    g.roundRect(-10, -16, 18, 32, 8).stroke({ width: 2.5, color: self ? 0xffe699 : 0x1a120c })
+    // Наплічники
+    g.circle(-2, -14, 6).fill(0x2f2b28)
+    g.circle(-2, 14, 6).fill(0x2f2b28)
+
+    // Руки, що тримають зброю
+    g.roundRect(4, -14, 14, 6, 3).fill(baseColor)
+    g.roundRect(4, 8, 14, 6, 3).fill(baseColor)
+    g.circle(18, -10, 4).fill(0xf1c27d) // ліва кисть
+    g.circle(18, 10, 4).fill(0xf1c27d) // права кисть
+
+    // Голова в шоломі + візор/очі (чіткий чоловічок!)
+    g.circle(1, 0, 11.5).fill(0xf1c27d)
+    g.circle(1, 0, 11.5).stroke({ width: 2, color: 0x2b1e16 })
+    // Шолом / зачіска в колір гравця
+    g.arc(0, 0, 11.5, Math.PI * 0.55, Math.PI * 1.45).fill(baseColor)
+    g.arc(0, 0, 11.5, Math.PI * 0.55, Math.PI * 1.45).stroke({ width: 2, color: 0x1a120c })
+    // Тактичні окуляри / візор
+    g.roundRect(6, -7, 6, 14, 2.5).fill(0x1b263b)
+    g.roundRect(8, -5.5, 3, 11, 1.5).fill(0x72efdd)
 
     // Статус-ефекти
-    if (body.burning) g.circle(0, 0, PLAYER_RADIUS + 3).stroke({ width: 2.5, color: 0xff6b2b })
-    if (body.poisoned) g.circle(0, 0, PLAYER_RADIUS + 3).stroke({ width: 2.5, color: 0x52d65c })
-    if (body.slowed) g.circle(0, 0, PLAYER_RADIUS).fill({ color: 0x4cc9f0, alpha: 0.35 })
+    if (body.burning) g.circle(0, 0, PLAYER_RADIUS + 4).stroke({ width: 3, color: 0xff6b2b })
+    if (body.poisoned) g.circle(0, 0, PLAYER_RADIUS + 4).stroke({ width: 3, color: 0x52d65c })
+    if (body.slowed) g.circle(0, 0, PLAYER_RADIUS + 2).fill({ color: 0x4cc9f0, alpha: 0.3 })
     if (body.rooted) g.rect(-15, 11, 30, 8).fill(0xb0b8c1)
     if (body.mysteryEffect === 'berserk') {
-      g.circle(0, 0, PLAYER_RADIUS + 8).stroke({ width: 3.5, color: 0xff595e })
+      g.circle(0, 0, PLAYER_RADIUS + 9).stroke({ width: 3.5, color: 0xff595e })
     } else if (body.mysteryEffect === 'turbo') {
-      g.circle(0, 0, PLAYER_RADIUS + 8).stroke({ width: 3, color: 0x52e06e })
+      g.circle(0, 0, PLAYER_RADIUS + 9).stroke({ width: 3, color: 0x52e06e })
     } else if (body.mysteryEffect === 'vampire') {
-      g.circle(0, 0, PLAYER_RADIUS + 8).stroke({ width: 3, color: 0xd90429 })
+      g.circle(0, 0, PLAYER_RADIUS + 9).stroke({ width: 3, color: 0xd90429 })
     } else if (body.mysteryEffect === 'drunk' || body.mysteryEffect === 'mirror' || body.mysteryEffect === 'jammed') {
-      g.circle(0, 0, PLAYER_RADIUS + 8).stroke({ width: 2.5, color: 0xff3df0 })
+      g.circle(0, 0, PLAYER_RADIUS + 9).stroke({ width: 2.5, color: 0xff3df0 })
     }
 
-    // Зброя в руках
+    // Зброя в руках чоловічка
     if (body.weaponMelee) {
-      g.rect(PLAYER_RADIUS - 1, -2.5, 28, 5).fill(body.weaponColor)
-      g.rect(PLAYER_RADIUS - 3, -7, 4, 14).fill(0xffc145)
+      const isGolden = body.weaponColor === 0xffd700
+      g.rect(14, -2.5, isGolden ? 34 : 28, 5).fill(body.weaponColor)
+      g.rect(12, -8, 4, 16).fill(0xffc145)
       if (body.swordSwing > 0) {
-        g.arc(0, 0, 58, -1.1, 1.1).stroke({ width: 7, color: 0xffffff, alpha: 0.85 })
+        g.arc(4, 0, isGolden ? 72 : 58, -1.15, 1.15).stroke({
+          width: isGolden ? 9 : 7,
+          color: isGolden ? 0xffd700 : 0xffffff,
+          alpha: 0.9,
+        })
       }
     } else {
-      g.rect(PLAYER_RADIUS - 2, -4, 22, 8).fill(body.weaponColor)
-      g.rect(PLAYER_RADIUS - 2, -4, 22, 8).stroke({ width: 1.5, color: 0x151515 })
-      g.rect(PLAYER_RADIUS + 15, -2.5, 7, 5).fill(0x222222)
+      // Корпус + ствол зброї
+      g.roundRect(12, -4.5, 24, 9, 2).fill(body.weaponColor)
+      g.roundRect(12, -4.5, 24, 9, 2).stroke({ width: 1.5, color: 0x151515 })
+      g.rect(32, -2.5, 8, 5).fill(0x222222)
+      g.rect(18, -2, 6, 4).fill({ color: 0xffffff, alpha: 0.45 })
     }
 
     // Парашут
@@ -771,6 +810,8 @@ export class GameView {
     const renderTime = performance.now() - INTERP_DELAY_MS
     for (const [id, vis] of this.visuals) {
       if (!vis.ready) continue
+      const oldX = vis.x
+      const oldY = vis.y
       if (id === this.selfId) {
         vis.x = this.predX
         vis.y = this.predY
@@ -791,6 +832,11 @@ export class GameView {
         vis.x = a.x + (b.x - a.x) * t
         vis.y = a.y + (b.y - a.y) * t
         vis.aim = lerpAngle(a.aim, b.aim, t)
+      }
+      const movedDist = Math.hypot(vis.x - oldX, vis.y - oldY)
+      if (movedDist > 0.35 && vis.lastBody && vis.lastBody.alive && !vis.lastBody.ghost) {
+        vis.walkPhase += movedDist * 0.16
+        this.redrawPlayerBody(vis, vis.lastBody, id === this.selfId)
       }
       vis.root.position.set(vis.x, vis.y)
       vis.body.rotation = vis.aim
@@ -906,6 +952,52 @@ export class GameView {
       }
     }
 
+    // Вогняні перешкоди: палаючі ями
+    const flicker = Math.sin(this.animTime * 14) * 4
+    for (const pit of world.firePits) {
+      g.circle(pit.x, pit.y, pit.r + 5).fill({ color: 0x24140e, alpha: 0.9 })
+      g.circle(pit.x, pit.y, pit.r).fill({ color: 0xd9381e, alpha: 0.85 })
+      g.circle(pit.x, pit.y, pit.r * 0.72 + flicker * 0.5).fill({ color: 0xff7b00, alpha: 0.9 })
+      g.circle(pit.x, pit.y, pit.r * 0.42 - flicker * 0.4).fill({ color: 0xffe066, alpha: 0.95 })
+      g.circle(pit.x, pit.y, pit.r + 5).stroke({ width: 3, color: 0xff922b, alpha: 0.7 })
+      if (Math.hypot(pit.x - this.predX, pit.y - this.predY) < 420) {
+        placeLabel(pit.x, pit.y - pit.r - 6, 'ВОГНЯНА ЯМА', '#ff922b')
+      }
+    }
+
+    // Вогняні перешкоди: ритмічні газові вогнемети
+    for (let i = 0; i < world.flameJets.length; i++) {
+      const jet = world.flameJets[i]!
+      const phase = snap.hazards.flameJetsPhase?.[i] ?? 0
+      const cos = Math.cos(jet.angle)
+      const sin = Math.sin(jet.angle)
+      // Корпус форсунки
+      g.circle(jet.x, jet.y, 16).fill(0x3a3d45)
+      g.circle(jet.x, jet.y, 16).stroke({ width: 3, color: phase === 2 ? 0xff595e : phase === 1 ? 0xffd166 : 0x7a7f8a })
+      g.moveTo(jet.x, jet.y)
+        .lineTo(jet.x + cos * 22, jet.y + sin * 22)
+        .stroke({ width: 10, color: 0x22242a })
+      if (phase === 1) {
+        // Попередження перед спалахом
+        g.moveTo(jet.x + cos * 18, jet.y + sin * 18)
+          .lineTo(jet.x + cos * jet.length, jet.y + sin * jet.length)
+          .stroke({ width: 4, color: 0xffd166, alpha: 0.55 })
+      } else if (phase === 2) {
+        // Палаючий струмінь вогню!
+        const endX = jet.x + cos * (jet.length + flicker * 2)
+        const endY = jet.y + sin * (jet.length + flicker * 2)
+        g.moveTo(jet.x + cos * 16, jet.y + sin * 16)
+          .lineTo(endX, endY)
+          .stroke({ width: jet.width, color: 0xe63946, alpha: 0.55 })
+        g.moveTo(jet.x + cos * 16, jet.y + sin * 16)
+          .lineTo(endX, endY)
+          .stroke({ width: jet.width * 0.62, color: 0xff7b00, alpha: 0.85 })
+        g.moveTo(jet.x + cos * 16, jet.y + sin * 16)
+          .lineTo(jet.x + cos * (jet.length * 0.78), jet.y + sin * (jet.length * 0.78))
+          .stroke({ width: jet.width * 0.28, color: 0xfff3bf, alpha: 0.95 })
+      }
+    }
+
     // Пастки
     for (const tr of snap.traps) {
       if (tr.kind === 'decoy' && !tr.mine) {
@@ -994,27 +1086,39 @@ export class GameView {
         g.circle(pk.x, pk.y - 4, 6).stroke({ width: 2.5, color: 0xffe66d })
         g.circle(pk.x, pk.y + 8, 2.5).fill(0xffe66d)
       } else {
-        // Силует зброї всередині кільця рідкості
-        const ringColor = pk.rarity === 'legendary' ? 0xffd700 : pk.rarity === 'rare' ? 0x66b2ff : 0xdedede
-        g.circle(pk.x, pk.y, 16).fill({ color: 0x1a1511, alpha: 0.85 })
-        g.circle(pk.x, pk.y, 16).stroke({ width: 2.5, color: ringColor })
+        // Силует зброї всередині кільця рідкості (звичайна / рідкісна / легендарна / золота)
+        const ringColor =
+          pk.rarity === 'golden'
+            ? 0xffd700
+            : pk.rarity === 'legendary'
+              ? 0xff922b
+              : pk.rarity === 'rare'
+                ? 0x4dabf7
+                : 0xdee2e6
+        if (pk.rarity === 'golden') {
+          g.circle(pk.x, pk.y, 24 + Math.sin(this.animTime * 7) * 3).fill({ color: 0xffd700, alpha: 0.28 })
+        }
+        g.circle(pk.x, pk.y, 16).fill({ color: 0x1a1511, alpha: 0.88 })
+        g.circle(pk.x, pk.y, 16).stroke({ width: pk.rarity === 'golden' ? 3.5 : 2.5, color: ringColor })
         g.rect(pk.x - 10, pk.y - 3, 20, 6).fill(pk.color)
         g.rect(pk.x - 6, pk.y + 2, 5, 6).fill(0x8a7968)
       }
 
-      if (Math.hypot(pk.x - this.predX, pk.y - this.predY) < (pk.kind === 'mystery' ? 620 : 420)) {
+      if (Math.hypot(pk.x - this.predX, pk.y - this.predY) < (pk.kind === 'mystery' || pk.rarity === 'golden' ? 620 : 420)) {
         const labelColor =
           pk.kind === 'mystery'
             ? '#ff70f8'
-            : pk.kind === 'golden_weapon' || pk.rarity === 'legendary'
+            : pk.kind === 'golden_weapon' || pk.rarity === 'golden'
               ? '#ffd700'
-              : pk.rarity === 'rare'
-                ? '#74c0fc'
-                : pk.kind === 'medkit'
-                  ? '#8ce99a'
-                  : pk.kind === 'battery'
-                    ? '#72efdd'
-                    : '#fff6e6'
+              : pk.rarity === 'legendary'
+                ? '#ffa94d'
+                : pk.rarity === 'rare'
+                  ? '#74c0fc'
+                  : pk.kind === 'medkit'
+                    ? '#8ce99a'
+                    : pk.kind === 'battery'
+                      ? '#72efdd'
+                      : '#fff6e6'
         const suffix = pk.kind === 'weapon' || pk.kind === 'golden_weapon' ? ' [E]' : ''
         placeLabel(pk.x, pk.y - 20, `${pk.label}${suffix}`, labelColor)
       }
