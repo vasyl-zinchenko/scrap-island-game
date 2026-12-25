@@ -1,0 +1,24 @@
+{
+  "name": "scrap-island",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c cyan,yellow \"npm run dev -w @scrap/server\" \"npm run dev -w @scrap/client\"",
+    "start": "npm run start -w @scrap/server",
+    "build": "npm run typecheck && npm run build -w @scrap/client",
+    "typecheck": "npm run typecheck -w @scrap/shared && npm run typecheck -w @scrap/server && npm run typecheck -w @scrap/client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
