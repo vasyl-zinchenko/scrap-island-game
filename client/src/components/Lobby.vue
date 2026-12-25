@@ -3,6 +3,7 @@ import { COLOR_NAMES, MAX_PLAYERS, PALETTE, colorHex } from '@scrap/shared'
 import { ref } from 'vue'
 import { useSessionStore } from '../stores/session'
 
+const emit = defineEmits<{ (e: 'open-duel'): void }>()
 const session = useSessionStore()
 const copied = ref(false)
 
@@ -71,6 +72,10 @@ async function copyLink(): Promise<void> {
     </section>
 
     <section v-else class="panel">
+      <div class="game-tabs">
+        <button class="game-tab active" type="button">Острів брухту (Шутер)</button>
+        <button class="game-tab" type="button" @click="emit('open-duel')">🔥 Дуель Сірників (2D Файтинг)</button>
+      </div>
       <p class="eyebrow">2–8 гравців · Перший до 20 фрагів</p>
       <h1>Острів брухту</h1>
       <p class="lead">
