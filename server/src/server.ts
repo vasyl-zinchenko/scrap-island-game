@@ -18,6 +18,7 @@ import {
   type ServerMessage,
 } from '@scrap/shared'
 import { WebSocketServer, type WebSocket } from 'ws'
+import { DuelManager } from './duelRoom'
 import { RateLimiter, WindowCounter } from './rateLimit'
 import { Room, createPlayer, createRoomCode, createSeed, type Player } from './room'
 
@@ -50,6 +51,7 @@ interface SocketState {
 
 export class GameServer {
   private readonly rooms = new Map<string, Room>()
+  private readonly duels = new DuelManager()
   private readonly tokens = new Map<string, { code: string; id: string }>()
   private readonly joinsByIp = new Map<string, WindowCounter>()
   private readonly sockets = new Set<WebSocket>()
@@ -192,6 +194,10 @@ export class GameServer {
         this.bad(ws, state)
         return
       }
+      if (typeof json === 'object' && json !== null && this.duels.handle(ws, json as Record<string, unknown>)) {
+        state.bad = Math.max(0, state.bad - 1)
+        return
+      }
       const parsed = parseClientMessage(json)
       if (!parsed.ok) {
         if (parsed.reason !== 'shape') {
@@ -207,6 +213,7 @@ export class GameServer {
 
     ws.on('close', () => {
       this.sockets.delete(ws)
+      this.duels.leave(ws)
       const player = state.player
       const room = state.room
       if (!player || !room || player.ws !== ws) return
@@ -372,6 +379,7 @@ export class GameServer {
   }
 
   private tick(now: number): void {
+    this.duels.tick(TICK_DT)
     for (const [code, room] of this.rooms) {
       const removed = room.expire(now)
       for (const token of removed) this.tokens.delete(token)
@@ -399,6 +407,7 @@ export class GameServer {
   }
 
   private broadcastSnapshots(): void {
+    this.duels.broadcastAll()
     for (const room of this.rooms.values()) {
       if (room.phase !== 'playing') continue
       for (const player of room.players.values()) {

@@ -1,6 +1,6 @@
 import { sound } from '../game/audio'
 
-export type DuelMode = 'bot' | 'local2p'
+export type DuelMode = 'bot' | 'local2p' | 'online'
 
 export type SegmentName =
   | 'torso'
@@ -92,11 +92,13 @@ interface SlashArc {
 }
 
 export interface DuelHudSnapshot {
+  p1Name: string
   p1Hp: number
   p1Pending: number
   p1Super: number
   p1BurningCount: number
   p1Wins: number
+  p2Name: string
   p2Hp: number
   p2Pending: number
   p2Super: number
@@ -107,6 +109,10 @@ export interface DuelHudSnapshot {
   banner: string
   matchOver: boolean
   winnerText: string
+  onlineStatus: 'idle' | 'connecting' | 'waiting' | 'playing' | 'ended'
+  onlineCode: string
+  onlineRole: 'p1' | 'p2' | ''
+  onlineError: string
 }
 
 const ARENA_W = 1280
@@ -209,6 +215,16 @@ export class MatchDuelEngine {
   private slashes: SlashArc[] = []
   private keysDown = new Set<string>()
   private justPressed = new Set<string>()
+  private mousePunch = false
+  private mouseKick = false
+
+  // Онлайн WebSocket-стан
+  private ws: WebSocket | null = null
+  private netTimer = 0
+  private onlineStatus: 'idle' | 'connecting' | 'waiting' | 'playing' | 'ended' = 'idle'
+  private onlineCode = ''
+  private onlineRole: 'p1' | 'p2' | '' = ''
+  private onlineError = ''
 
   private botThink = 0
   private botInput: InputState = { ...EMPTY_INPUT }
@@ -230,16 +246,182 @@ export class MatchDuelEngine {
 
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
+    canvas.addEventListener('mousedown', this.onMouseDown)
+    canvas.addEventListener('contextmenu', this.onContextMenu)
     this.lastTs = performance.now()
     this.raf = requestAnimationFrame(this.loop)
   }
 
   setMode(mode: DuelMode): void {
+    if (this.mode === 'online' && mode !== 'online') this.leaveOnline()
     this.mode = mode
-    this.restartMatch()
+    if (mode !== 'online') {
+      this.onlineStatus = 'idle'
+      this.onlineCode = ''
+      this.onlineError = ''
+      this.restartMatch()
+    } else {
+      this.onlineStatus = 'idle'
+      this.onlineError = ''
+      this.banner = ''
+      this.emitHud()
+    }
+  }
+
+  createOnline(nick: string): void {
+    this.openSocket({ t: 'duel_create', nick: nick.trim() || 'Сірник-1' })
+  }
+
+  joinOnline(code: string, nick: string): void {
+    this.openSocket({ t: 'duel_join', code: code.trim(), nick: nick.trim() || 'Сірник-2' })
+  }
+
+  rematchOnline(): void {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ t: 'duel_rematch' }))
+    }
+  }
+
+  leaveOnline(): void {
+    if (this.netTimer) {
+      window.clearInterval(this.netTimer)
+      this.netTimer = 0
+    }
+    const sock = this.ws
+    this.ws = null
+    if (sock && sock.readyState === WebSocket.OPEN) {
+      sock.send(JSON.stringify({ t: 'duel_leave' }))
+    }
+    sock?.close()
+    this.onlineStatus = 'idle'
+    this.onlineCode = ''
+    this.onlineRole = ''
+    this.emitHud()
+  }
+
+  private openSocket(firstMsg: Record<string, unknown>): void {
+    this.leaveOnline()
+    this.mode = 'online'
+    this.onlineStatus = 'connecting'
+    this.onlineError = ''
+    this.emitHud()
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const sock = new WebSocket(`${proto}//${location.host}/ws`)
+    this.ws = sock
+    sock.onopen = () => {
+      if (this.ws !== sock) return
+      sock.send(JSON.stringify(firstMsg))
+      this.netTimer = window.setInterval(() => this.sendOnlineInput(), 1000 / 30)
+    }
+    sock.onmessage = (ev) => {
+      if (this.ws !== sock) return
+      try {
+        const msg = JSON.parse(String(ev.data)) as Record<string, unknown>
+        if (msg.t === 'duel_error' && typeof msg.text === 'string') {
+          this.onlineError = msg.text
+          this.onlineStatus = 'idle'
+          this.emitHud()
+        } else if (msg.t === 'duel_snap') {
+          this.applyOnlineSnap(msg)
+        }
+      } catch {
+        // ignore malformed
+      }
+    }
+    sock.onclose = () => {
+      if (this.ws !== sock) return
+      this.ws = null
+      if (this.netTimer) {
+        window.clearInterval(this.netTimer)
+        this.netTimer = 0
+      }
+      if (!this.onlineError) this.onlineError = "З'єднання перервано"
+      this.onlineStatus = 'idle'
+      this.emitHud()
+    }
+  }
+
+  private sendOnlineInput(): void {
+    if (this.ws?.readyState !== WebSocket.OPEN || this.onlineStatus !== 'playing') return
+    const k = this.keysDown
+    const input = {
+      left: k.has('KeyA') || k.has('ArrowLeft'),
+      right: k.has('KeyD') || k.has('ArrowRight'),
+      jump: k.has('KeyW') || k.has('ArrowUp'),
+      punch: k.has('KeyJ') || this.mousePunch,
+      kick: k.has('KeyK') || this.mouseKick,
+      throwMatch: k.has('KeyL') || k.has('KeyE'),
+      superMove: k.has('KeyI') || k.has('KeyU') || k.has('KeyQ'),
+      dodge: k.has('Space') || k.has('ShiftLeft') || k.has('KeyS'),
+    }
+    this.mousePunch = false
+    this.mouseKick = false
+    this.ws.send(JSON.stringify({ t: 'duel_input', input }))
+  }
+
+  private applyOnlineSnap(msg: Record<string, unknown>): void {
+    this.onlineCode = String(msg.code ?? '')
+    this.onlineRole = (msg.you === 'p1' || msg.you === 'p2' ? msg.you : '') as 'p1' | 'p2' | ''
+    const st = msg.status
+    this.onlineStatus = st === 'playing' || st === 'ended' || st === 'waiting' ? st : 'waiting'
+    this.round = Number(msg.round ?? 1)
+    this.timer = Number(msg.timer ?? 99)
+    this.banner = String(msg.banner ?? '')
+    this.matchOver = Boolean(msg.matchOver)
+    this.winnerText = String(msg.winnerText ?? '')
+    this.shake = Number(msg.shake ?? 0)
+
+    const mapF = (raw: Record<string, unknown>, target: FighterState) => {
+      target.name = String(raw.nick ?? target.name)
+      target.x = Number(raw.x ?? target.x)
+      target.y = Number(raw.y ?? target.y)
+      target.facing = raw.facing === -1 ? -1 : 1
+      target.hp = Number(raw.hp ?? 100)
+      target.pendingBurnDmg = Number(raw.pendingBurnDmg ?? 0)
+      target.superCharge = Number(raw.superCharge ?? 0)
+      target.action = (raw.action as FighterAction) ?? 'idle'
+      target.actionTimer = Number(raw.actionTimer ?? 0)
+      target.actionDuration = Number(raw.actionDuration ?? 0.25)
+      target.invulnTimer = Number(raw.invulnTimer ?? 0)
+      target.animTime = Number(raw.animTime ?? 0)
+      target.roundsWon = Number(raw.roundsWon ?? 0)
+      if (Array.isArray(raw.segments)) {
+        target.segments = raw.segments as MatchSegment[]
+      }
+    }
+    if (msg.p1 && typeof msg.p1 === 'object') mapF(msg.p1 as Record<string, unknown>, this.p1)
+    if (msg.p2 && typeof msg.p2 === 'object') mapF(msg.p2 as Record<string, unknown>, this.p2)
+
+    if (Array.isArray(msg.thrown)) {
+      this.thrownMatches = (msg.thrown as { x: number; y: number; angle: number; hue: number }[]).map((m) => ({
+        ownerId: 'p1',
+        x: m.x,
+        y: m.y,
+        vx: 0,
+        vy: 0,
+        angle: m.angle,
+        life: 1,
+        hue: m.hue,
+      }))
+    }
+    if (Array.isArray(msg.slashes)) {
+      this.slashes = msg.slashes as SlashArc[]
+    }
+    if (Array.isArray(msg.sfx)) {
+      for (const s of msg.sfx) {
+        if (s === 'sword' || s === 'hit' || s === 'explosion' || s === 'dash' || s === 'shoot' || s === 'deflect') {
+          sound.play(s)
+        }
+      }
+    }
+    this.emitHud()
   }
 
   restartMatch(): void {
+    if (this.mode === 'online') {
+      this.rematchOnline()
+      return
+    }
     this.p1.roundsWon = 0
     this.p2.roundsWon = 0
     this.round = 1
@@ -249,9 +431,12 @@ export class MatchDuelEngine {
   }
 
   destroy(): void {
+    this.leaveOnline()
     cancelAnimationFrame(this.raf)
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
+    this.canvas?.removeEventListener('mousedown', this.onMouseDown)
+    this.canvas?.removeEventListener('contextmenu', this.onContextMenu)
     this.canvas = null
     this.ctx = null
   }
@@ -290,19 +475,33 @@ export class MatchDuelEngine {
     this.keysDown.delete(e.code)
   }
 
+  private onMouseDown = (e: MouseEvent): void => {
+    if (this.mode === 'local2p') return
+    if (e.button === 0) this.mousePunch = true
+    else if (e.button === 2) this.mouseKick = true
+  }
+
+  private onContextMenu = (e: MouseEvent): void => {
+    e.preventDefault()
+  }
+
   private readP1Input(): InputState {
     const k = this.keysDown
     const jp = this.justPressed
     const solo = this.mode === 'bot'
+    const punch = solo ? jp.has('KeyJ') || this.mousePunch : jp.has('KeyF')
+    const kick = solo ? jp.has('KeyK') || this.mouseKick : jp.has('KeyG')
+    this.mousePunch = false
+    this.mouseKick = false
     return {
       left: k.has('KeyA') || (solo && k.has('ArrowLeft')),
       right: k.has('KeyD') || (solo && k.has('ArrowRight')),
       jump: jp.has('KeyW') || (solo && jp.has('ArrowUp')),
-      punch: jp.has('KeyZ') || jp.has('KeyF'),
-      kick: jp.has('KeyC') || jp.has('KeyG'),
-      throwMatch: jp.has('KeyV') || jp.has('KeyH'),
-      superMove: jp.has('KeyQ') || jp.has('KeyR'),
-      dodge: jp.has('KeyX') || jp.has('ShiftLeft') || (solo && jp.has('Space')),
+      punch,
+      kick,
+      throwMatch: solo ? jp.has('KeyL') || jp.has('KeyE') : jp.has('KeyH'),
+      superMove: solo ? jp.has('KeyI') || jp.has('KeyU') || jp.has('KeyQ') : jp.has('KeyT'),
+      dodge: solo ? jp.has('Space') || jp.has('ShiftLeft') || jp.has('KeyS') : jp.has('KeyS') || jp.has('ShiftLeft'),
     }
   }
 
@@ -314,11 +513,11 @@ export class MatchDuelEngine {
       left: k.has('ArrowLeft'),
       right: k.has('ArrowRight'),
       jump: jp.has('ArrowUp'),
-      punch: jp.has('KeyK') || jp.has('Numpad1'),
-      kick: jp.has('KeyL') || jp.has('Numpad2'),
-      throwMatch: jp.has('KeyJ') || jp.has('Semicolon') || jp.has('Numpad3'),
-      superMove: jp.has('KeyU') || jp.has('KeyO') || jp.has('Enter'),
-      dodge: jp.has('ShiftRight') || jp.has('KeyM') || jp.has('Numpad0'),
+      punch: jp.has('KeyJ') || jp.has('Numpad1'),
+      kick: jp.has('KeyK') || jp.has('Numpad2'),
+      throwMatch: jp.has('KeyL') || jp.has('Numpad3'),
+      superMove: jp.has('KeyI') || jp.has('Numpad5') || jp.has('Enter'),
+      dodge: jp.has('ArrowDown') || jp.has('ShiftRight') || jp.has('Numpad0'),
     }
   }
 
@@ -389,7 +588,9 @@ export class MatchDuelEngine {
     this.lastTs = ts
     this.worldTime += dt
 
-    if (this.hitstop > 0) {
+    if (this.mode === 'online') {
+      this.stepOnlineVisuals(dt)
+    } else if (this.hitstop > 0) {
       this.hitstop = Math.max(0, this.hitstop - dt)
     } else {
       this.step(dt)
@@ -398,6 +599,35 @@ export class MatchDuelEngine {
     this.render()
     this.justPressed.clear()
     this.raf = requestAnimationFrame(this.loop)
+  }
+
+  /** В онлайн-режимі сервер рахує фізику, а клієнт крутить живі частинки диму/іскор! */
+  private stepOnlineVisuals(dt: number): void {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i]!
+      p.life -= dt
+      if (p.life <= 0) {
+        this.particles.splice(i, 1)
+        continue
+      }
+      p.x += p.vx * dt
+      p.y += p.vy * dt
+      if (p.kind === 'spark') p.vy += 420 * dt
+      else if (p.kind === 'smoke') p.r += 14 * dt
+    }
+    for (const f of [this.p1, this.p2]) {
+      if (f.action === 'dead') continue
+      if (Math.random() < 0.35) {
+        this.spawnParticle(f.x + (Math.random() - 0.5) * 14, f.y - 135, (Math.random() - 0.5) * 28, -55, 0.4, 2.2, 'spark', '#ffb703')
+      }
+      for (const seg of f.segments) {
+        if (seg.burning && Math.random() < 0.22) {
+          const pt = this.segmentWorldCenter(f, seg.name)
+          this.spawnParticle(pt.x, pt.y, (Math.random() - 0.5) * 20, -48, 0.8, 6, 'smoke', 'rgba(130, 120, 115, 0.35)')
+          if (Math.random() < 0.5) this.spawnParticle(pt.x, pt.y, (Math.random() - 0.5) * 45, -45, 0.4, 2.2, 'spark', '#ff6b2b')
+        }
+      }
+    }
   }
 
   private step(dt: number): void {
@@ -931,11 +1161,13 @@ export class MatchDuelEngine {
 
   private emitHud(): void {
     this.onHud({
+      p1Name: this.p1.name,
       p1Hp: Math.ceil(this.p1.hp),
       p1Pending: Math.round(this.p1.pendingBurnDmg),
       p1Super: Math.floor(this.p1.superCharge),
       p1BurningCount: this.p1.segments.filter((s) => s.burning).length,
       p1Wins: this.p1.roundsWon,
+      p2Name: this.p2.name,
       p2Hp: Math.ceil(this.p2.hp),
       p2Pending: Math.round(this.p2.pendingBurnDmg),
       p2Super: Math.floor(this.p2.superCharge),
@@ -946,6 +1178,10 @@ export class MatchDuelEngine {
       banner: this.banner,
       matchOver: this.matchOver,
       winnerText: this.winnerText,
+      onlineStatus: this.onlineStatus,
+      onlineCode: this.onlineCode,
+      onlineRole: this.onlineRole,
+      onlineError: this.onlineError,
     })
   }
 
